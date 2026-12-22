@@ -1,0 +1,11 @@
+{
+  "appId": "com.rishijaishankarjayapriya.techcareerstudio",
+  "appName": "Tech Career Studio",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

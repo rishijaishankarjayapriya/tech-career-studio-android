@@ -1,0 +1,23 @@
+{
+  "author": "Rishi Jaishankar Jayapriya",
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1"
+  },
+  "description": "Tech Career Studio - royal premium institute app: courses, recorded online courses, batches, certificates and TCS AI (PWA + Capacitor Android). Salem.",
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "name": "tech-career-studio-app",
+  "private": true,
+  "scripts": {
+    "android": "npx cap sync android && npx cap open android",
+    "cap:sync": "npx cap sync android",
+    "serve": "python3 -m http.server 8000 --directory www",
+    "test": "node tests/audit.mjs"
+  },
+  "version": "1.0.0"
+}
