@@ -1,0 +1,190 @@
+name: Android release AAB (Tech Career Studio)
+
+# One-secret signing (same pattern as Rishu):
+#   Repo secret required: ANDROID_KEYSTORE_PASSWORD (only secret)
+#   First run on a branch: generates the upload keystore (alias tcsapp-upload),
+#     encrypts it with that password (AES-256-CBC, PBKDF2), and commits ONLY
+#     the encrypted file: android/keystore/tcsapp-upload.keystore.enc
+#   Later runs: decrypt that committed file with the same secret and reuse
+#     the same upload key. Never change/delete the secret after the first
+#     successful run, or the committed keystore can no longer be decrypted.
+#   The keystore password and the key password are the same secret value.
+#   Use a NEW password, different from the other apps' secrets;
+#   save it in a password manager. Rishi enters it himself, never in chat.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "versionCode override (blank = value in build.gradle)"
+        required: false
+        type: string
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  KEY_ALIAS: tcsapp-upload
+  KEYSTORE_ENC_PATH: android/keystore/tcsapp-upload.keystore.enc
+
+jobs:
+  build-aab:
+    name: Build signed release AAB
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Set up Android SDK (platform 36)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - name: Ensure Gradle wrapper jar (binary, not committed via text upload)
+        working-directory: android
+        run: |
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            gradle wrapper --gradle-version 8.14.3 --distribution-type bin
+          fi
+          ls -lh gradle/wrapper/
+      - name: Materialize PNG assets from base64 sources (binaries not committed)
+        run: |
+          set -euo pipefail
+          mkdir -p www store-assets
+          for name in icon-512.png icon-maskable-512.png; do
+            [ -f "www/$name" ] || base64 --decode "android/assets-src/$name.b64" > "www/$name"
+            [ -f "store-assets/$name" ] || base64 --decode "android/assets-src/$name.b64" > "store-assets/$name"
+          done
+          for name in feature-graphic-1024x500.png screenshot-1-1080x1920.png screenshot-2-1080x1920.png screenshot-3-1080x1920.png screenshot-4-1080x1920.png; do
+            [ -f "store-assets/$name" ] || base64 --decode "android/assets-src/$name.b64" > "store-assets/$name"
+          done
+          mkdir -p www/assets
+          for b64 in android/assets-src/assets-*.jpg.b64; do
+            [ -e "$b64" ] || continue
+            name="$(basename "$b64" .b64)"; name="${name#assets-}"
+            [ -f "www/assets/$name" ] || base64 --decode "$b64" > "www/assets/$name"
+          done
+          ls -lh www/assets
+          pip install --quiet pillow
+          python3 - <<'PYEOF'
+          import os
+          from PIL import Image
+          icon = Image.open('www/icon-512.png').convert('RGBA')
+          if not os.path.exists('www/icon-192.png'):
+              icon.resize((192, 192)).save('www/icon-192.png')
+          for d, sz in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
+              base = f'android/app/src/main/res/mipmap-{d}'
+              os.makedirs(base, exist_ok=True)
+              icon.resize((sz, sz)).save(f'{base}/ic_launcher.png')
+              icon.resize((sz, sz)).save(f'{base}/ic_launcher_round.png')
+              icon.resize((int(sz*2.25), int(sz*2.25))).save(f'{base}/ic_launcher_foreground.png')
+          splash_dir = 'android/app/src/main/res/drawable'
+          os.makedirs(splash_dir, exist_ok=True)
+          splash = Image.new('RGBA', (1080, 1920), (61, 18, 38, 255))
+          splash.alpha_composite(icon.resize((640, 640)), (220, 560))
+          splash.save(f'{splash_dir}/splash.png')
+          PYEOF
+          ls -lh www store-assets
+      - name: Install JS deps, audit, sync Capacitor
+        run: |
+          npm ci || npm install
+          node tests/audit.mjs
+          npx cap sync android
+      - name: Prepare upload keystore (generate once, then decrypt)
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+            echo "::error::Missing the only required secret: ANDROID_KEYSTORE_PASSWORD. Add it in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if [ "${#ANDROID_KEYSTORE_PASSWORD}" -lt 12 ]; then
+            echo "::error::ANDROID_KEYSTORE_PASSWORD is too short. Use at least 12 characters (letters + numbers + symbols) and keep it saved in a password manager."
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/tcsapp-upload.keystore"
+          echo "generated=false" >> "$GITHUB_OUTPUT"
+          if [ -f "$KEYSTORE_ENC_PATH" ]; then
+            echo "Encrypted keystore found; decrypting with ANDROID_KEYSTORE_PASSWORD."
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+              -in "$KEYSTORE_ENC_PATH" \
+              -out "$KEYSTORE_PATH" \
+              -pass env:ANDROID_KEYSTORE_PASSWORD
+          else
+            if [ "${{ github.ref_type }}" = "tag" ]; then
+              echo "::error::No encrypted keystore yet. Run this workflow once manually from the main branch (workflow_dispatch) so it can generate and commit $KEYSTORE_ENC_PATH, then tag releases."
+              exit 1
+            fi
+            echo "No encrypted keystore yet; generating upload keystore (alias $KEY_ALIAS)."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              -keypass "$ANDROID_KEYSTORE_PASSWORD" \
+              -dname "CN=Rishi Jaishankar Jayapriya, O=Tech Career Studio, L=Salem, ST=Tamil Nadu, C=IN"
+            mkdir -p "$(dirname "$KEYSTORE_ENC_PATH")"
+            openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 \
+              -in "$KEYSTORE_PATH" \
+              -out "$KEYSTORE_ENC_PATH" \
+              -pass env:ANDROID_KEYSTORE_PASSWORD
+            echo "generated=true" >> "$GITHUB_OUTPUT"
+          fi
+          keytool -list -keystore "$KEYSTORE_PATH" -alias "$KEY_ALIAS" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" > /dev/null
+          echo "Upload keystore ready (alias $KEY_ALIAS)."
+      - name: Commit encrypted keystore (first run only)
+        if: steps.keystore.outputs.generated == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$KEYSTORE_ENC_PATH"
+          git commit -m "Add encrypted Tech Career Studio upload keystore [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+      - name: Optional versionCode override
+        if: ${{ inputs.version_code != '' }}
+        run: |
+          sed -i "s/versionCode [0-9]*/versionCode ${{ inputs.version_code }}/" android/app/build.gradle
+          grep versionCode android/app/build.gradle
+      - name: Build signed release bundle
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/tcsapp-upload.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: tcsapp-upload
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./gradlew bundleRelease --stacktrace
+      - name: Verify AAB exists
+        run: |
+          ls -lh android/app/build/outputs/bundle/release/
+          sha256sum android/app/build/outputs/bundle/release/*.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tcs-app-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 30
+      - name: Attach AAB to GitHub Release (tag runs only)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/bundle/release/*.aab
