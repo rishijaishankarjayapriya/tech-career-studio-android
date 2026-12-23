@@ -168,7 +168,20 @@ try{
 }catch(e){}
 })();
 </script>
-</head><body><main class="app">
+</head><body><!-- TCS-SPLASH-START --><style>
+#tcsSplash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;text-align:center;color:#fff;background:radial-gradient(600px 400px at 50% 32%,#e7c46a33,transparent 65%),linear-gradient(165deg,#2b0a14,#2b0a14 55%,#e7c46a55 160%);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;transition:opacity .45s ease,visibility .45s}
+#tcsSplash.hide{opacity:0;visibility:hidden;pointer-events:none}
+#tcsSplash .lg{width:108px;height:108px;border-radius:30px;box-shadow:0 24px 60px #0009,0 0 0 2px #ffffff2e;animation:tcsPop .7s cubic-bezier(.2,1.4,.4,1) both,tcsFloat 2.2s ease-in-out .7s infinite}
+#tcsSplash h1{margin:20px 0 6px;font-size:2.3rem;font-weight:800;letter-spacing:-.02em;animation:tcsUp .6s .15s ease both}
+#tcsSplash p{margin:0;color:#ffffffc9;font-size:.98rem;animation:tcsUp .6s .25s ease both}
+#tcsSplash .bar{width:168px;height:6px;background:#ffffff2b;border-radius:99px;margin:26px auto 0;overflow:hidden}
+#tcsSplash .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e7c46a,#fff);border-radius:99px;animation:tcsLoad 1.35s ease forwards}
+#tcsSplash small{display:block;margin-top:16px;color:#ffffff8c;font-size:.78rem;letter-spacing:.06em}
+@keyframes tcsPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes tcsFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes tcsUp{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes tcsLoad{to{width:100%}}
+</style><div id="tcsSplash" aria-hidden="true"><div><img class="lg" src="icon.svg" alt="Tech Career Studio logo"><h1>Tech Career Studio</h1><p>Learn. Build. Launch.</p><div class="bar"><i></i></div><small>PRODUCT OF TECH CAREER STUDIO</small></div></div><script>(function(){var s=document.getElementById('tcsSplash');function h(){if(s){s.classList.add('hide');setTimeout(function(){s.remove()},500)}}setTimeout(h,1500);s.addEventListener('click',h)})();</script><!-- TCS-SPLASH-END --><main class="app">
 <header><div class="brand"><div class="logo">TCS</div><div><b>Tech Career Studio</b><br><small>Salem · Online + Offline</small></div></div><button class="pill" id="roleBtn" onclick="go('idcards')">Student</button></header>
 
 <section id="home" class="view on">
@@ -520,7 +533,7 @@ renderRecorded();renderPayAdmin();
 function applyUser(u){if(!u||!u.email)return;$('dashName').textContent='Welcome '+u.name+' 👋';$('certName').value=u.name;$('enqName').value=u.name;if(u.phone)$('enqPhone').value=u.phone;let pe=$('payEmail');if(pe)pe.value=u.email}
 document.addEventListener('tcs-login',e=>applyUser(e.detail));applyUser(window.tcsUser);
 renderRole();renderCertAccess();renderNotices();renderCats();renderCourses();renderAssign();renderDash();renderAnalytics();go('home');addMsg('Hello 👋 I am TCS AI. Ask me about courses, fees, certificates or placement.');
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=royal19').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=royal20').catch(()=>{});
 
 /* TCS AI v2 */
 const logoSVG='<svg viewBox="0 0 64 64" fill="none"><path d="M32 10 60 24 32 38 4 24Z" fill="#17233d"/><path d="M16 31v13c0 7 32 7 32 0V31L32 39Z" fill="#0f766e"/><path d="M56 27v16" stroke="#17233d" stroke-width="5" stroke-linecap="round"/><circle cx="56" cy="47" r="4" fill="#17233d"/></svg>';
@@ -782,8 +795,9 @@ function storedSession(){try{var r=JSON.parse(localStorage.getItem("tcs_rest_ses
    var sess=v&&(v.access_token?v:(v.currentSession||null));
    if(sess&&sess.access_token&&sess.user)return sess;}catch(e){}}}
  return null;}
+var AUTH_REDIRECT="https://rishijaishankarjayapriya.github.io/tech-career-studio-app/";
 function googleUrl(){return SB_URL+"/auth/v1/authorize?provider=google&redirect_to="+
- encodeURIComponent(location.href.split("#")[0]);}
+ encodeURIComponent(AUTH_REDIRECT);}
 window.__tcsGoogleUrl=googleUrl;
 function profileKey(){return SLUG+"-profile";}
 function localProfile(){try{return JSON.parse(localStorage.getItem("tcs_profile_"+SLUG)||"null");}catch(e){return null;}}
@@ -898,7 +912,7 @@ document.getElementById("tcs-google").onclick=function(){
  say("Opening Google…",1);
  ensureAuth().then(function(){var c=client();
   if(!c){window.__tcsGoogleRedirect=googleUrl();location.href=googleUrl();return;}
-  c.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.href.split("#")[0]}})
+  c.auth.signInWithOAuth({provider:"google",options:{redirectTo:AUTH_REDIRECT}})
   .then(function(r){if(r.error){window.__tcsGoogleRedirect=googleUrl();location.href=googleUrl();}})
   .catch(function(){window.__tcsGoogleRedirect=googleUrl();location.href=googleUrl();});});};
 document.getElementById("tcs-send-otp").onclick=function(){
@@ -1122,4 +1136,57 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 <!--/tcs-drawer-nav-->
+<!--tcs-login-visible-->
+<script id="tcs-login-visible-js">
+(function(){
+var KEY="tcs_login_seen_"+location.pathname;
+try{if(sessionStorage.getItem(KEY))return;}catch(e){}
+function email(){
+ var em=document.getElementById("tcs-pm-email");
+ if(em&&em.textContent.trim())return em.textContent.trim();
+ try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+  if(/^tcs_profile_/.test(k)){var p=JSON.parse(localStorage.getItem(k)||"null");if(p&&p.email)return p.email;}
+  if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k)||"null");
+   var s=v&&(v.access_token?v:(v.currentSession||null));if(s&&s.user&&s.user.email)return s.user.email;}}}catch(e){}
+ return "";}
+function show(){
+ var gate=document.getElementById("tcs-auth-gate");
+ var name="this app";
+ if(gate){var h=gate.querySelector("h1");if(h&&h.textContent.trim())name=h.textContent.trim();}
+ var ov=document.createElement("div");ov.id="tcs-login-visible";
+ ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-label","Login");
+ ov.style.cssText="position:fixed;inset:0;z-index:2147483100;background:linear-gradient(160deg,#0b1220 0%,#111827 60%,#1f2937 100%);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+ var em=email();
+ ov.innerHTML='<div style="background:#fff;color:#111827;border-radius:20px;padding:26px 22px;width:100%;max-width:400px;box-shadow:0 24px 60px rgba(0,0,0,.45);text-align:center">'
+ +'<div style="font-size:40px;line-height:1">🔐</div>'
+ +'<h1 style="font-size:1.45rem;margin:12px 0 6px"></h1>'
+ +'<p style="color:#4b5563;margin:0 0 4px">Login to continue.</p>'
+ +(em?'<p style="color:#111827;font-weight:700;margin:0 0 18px;overflow-wrap:anywhere"></p>':'<p style="margin:0 0 18px"></p>')
+ +'<button type="button" id="tcs-lv-continue" style="display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:#4f46e5;color:#fff;font-weight:800;font-size:1rem;cursor:pointer;padding:14px"></button>'
+ +'<button type="button" id="tcs-lv-switch" style="display:block;width:100%;min-height:48px;border:0;background:transparent;color:#4f46e5;font-weight:700;font-size:.95rem;cursor:pointer;padding:12px 8px 2px">Use a different account</button>'
+ +'<div style="color:#9ca3af;font-size:.78rem;margin-top:14px">© 2026 Tech Career Studio. Product of Tech Career Studio.</div></div>';
+ ov.querySelector("h1").textContent=name;
+ if(em)ov.querySelectorAll("p")[1].textContent="Logged in as "+em;
+ ov.querySelector("#tcs-lv-continue").textContent="Continue to "+name;
+ document.body.appendChild(ov);
+ document.getElementById("tcs-lv-continue").onclick=function(){
+  try{sessionStorage.setItem(KEY,"1");}catch(e){}ov.remove();};
+ document.getElementById("tcs-lv-switch").onclick=function(){
+  try{sessionStorage.removeItem(KEY);}catch(e){}
+  if(window.tcsAuthLogout){window.tcsAuthLogout();return;}
+  try{for(var i=localStorage.length-1;i>=0;i--){var k=localStorage.key(i);
+   if(/^sb-/.test(k)||/^tcs_rest_session_/.test(k)||/^tcs_profile_/.test(k))localStorage.removeItem(k);}}catch(e){}
+  location.reload();};}
+var tries=0;
+function check(){
+ tries++;
+ var gate=document.getElementById("tcs-auth-gate");
+ var btn=document.getElementById("tcs-profile-btn");
+ if(btn&&!btn.hidden&&(!gate||gate.hidden)){show();return;}
+ if(gate&&!gate.hidden&&tries>10){try{sessionStorage.setItem(KEY,"1");}catch(e){}return;}
+ if(tries<60)setTimeout(check,500);}
+setTimeout(check,1800);
+})();
+</script>
+<!--/tcs-login-visible-->
 <a href="privacy.html" style="position:fixed;left:10px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:60;font-size:11px;color:#3d1226;background:rgba(247,239,221,.94);border:1px solid #c9a24b;padding:4px 9px;border-radius:999px;text-decoration:none">Privacy</a><script>if(window.Capacitor&&navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))}</script></body></html>
