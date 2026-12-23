@@ -21,10 +21,10 @@
    "purpose": "maskable"
   }
  ],
- "name": "Tech Career Studio App",
- "short_name": "TCS Royal",
- "start_url": "./?v=royal11",
+ "name": "Virelion Technologies",
+ "short_name": "Virelion",
+ "start_url": "./?v=azfix7",
  "theme_color": "#2b0f1c",
- "id": "./?v=royal11",
+ "id": "./?v=azfix7",
  "scope": "./"
 }

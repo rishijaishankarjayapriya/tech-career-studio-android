@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tech Career Studio</string>
-    <string name="title_activity_main">Tech Career Studio</string>
+    <string name="app_name">Virelion Technologies</string>
+    <string name="title_activity_main">Virelion Technologies</string>
     <string name="package_name">com.rishijaishankarjayapriya.techcareerstudio</string>
     <string name="custom_url_scheme">com.rishijaishankarjayapriya.techcareerstudio</string>
 </resources>

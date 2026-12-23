@@ -31,7 +31,7 @@ const courses = (html.match(/\["(?:Python|Java|C |C\+\+|JavaScript|React|Node|Fu
 check('24 courses', courses === 24, `${courses} found`);
 check('10 recorded courses', (html.match(/demand:/g) || []).length === 10, `${(html.match(/demand:/g) || []).length} found`);
 for (const m of ['Online Recorded Courses', 'Mark today attendance', 'Assignments', 'Student ID card',
-                 'Admission / Enquiry', 'Our team', 'TCS AI', 'Verify certificate', 'Request certificate',
+                 'Admission / Enquiry', 'Our team', 'Virelion AI', 'Verify certificate', 'Request certificate',
                  'Internships', 'Jobs & placement', 'Fees are discussed personally', 'no fake job guarantee'])
   check(`feature: ${m}`, has(m));
 check('team names', ['Mahitaa R', 'Pavish Kumar S', 'Ishwarya R', 'Monisha R', 'Gobika K'].every(n => html.includes(n)));
@@ -53,6 +53,11 @@ check('no fake payment-success claim', !/payment successful|money received/i.tes
 check('certificate download guarded by grant', html.includes('if(!certGranted())return toast'));
 check('certificate admin grant flow', html.includes('grantCert') && html.includes('requestCert'));
 check('recorded-course certificate path', html.includes('certForCourse'));
+
+check('azfix7 build', html.includes('azfix7'));
+check('Virelion branding', html.includes('Virelion Technologies') && !html.includes('Tech Career Studio'));
+check('student Google login', has('Continue with Google'));
+check('version 1.2.0 code 4', readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionCode 4') && readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionName "1.2.0"'));
 
 // www assets
 const assetsDir = join(root, 'www/assets');
@@ -81,13 +86,13 @@ const vars = readFileSync(join(root, 'android/variables.gradle'), 'utf8');
 check('targetSdk 36', /targetSdkVersion = 36/.test(vars));
 check('minSdk 24', /minSdkVersion = 24/.test(vars));
 const cap = JSON.parse(readFileSync(join(root, 'capacitor.config.json'), 'utf8'));
-check('capacitor appId/appName', cap.appId === 'com.rishijaishankarjayapriya.techcareerstudio' && cap.appName === 'Tech Career Studio');
+check('capacitor appId/appName', cap.appId === 'com.rishijaishankarjayapriya.techcareerstudio' && cap.appName === 'Virelion Technologies');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 check('capacitor 8.7.1', pkg.dependencies['@capacitor/core'] === '8.7.1' && pkg.devDependencies['@capacitor/cli'] === '8.7.1');
 check('MainActivity package', readFileSync(join(root, 'android/app/src/main/java/com/rishijaishankarjayapriya/techcareerstudio/MainActivity.java'), 'utf8')
   .includes('package com.rishijaishankarjayapriya.techcareerstudio;'));
 const strings = readFileSync(join(root, 'android/app/src/main/res/values/strings.xml'), 'utf8');
-check('strings app_name', strings.includes('>Tech Career Studio<'));
+check('strings app_name', strings.includes('>Virelion Technologies<'));
 
 // workflow: one secret, tcsapp alias, burgundy splash, audit wired
 const wf = readFileSync(join(root, '.github/workflows/android-release.yml'), 'utf8');
