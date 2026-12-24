@@ -12,7 +12,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import java.util.concurrent.Executors;
 
@@ -39,12 +39,14 @@ public class GoogleAuthPlugin extends Plugin {
             call.reject("Google Web client ID not configured");
             return;
         }
-        GetGoogleIdOption option = new GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(serverClientId)
-                .setNonce(nonceHash)
-                .setAutoSelectEnabled(false)
-                .build();
+        // Explicit "Sign in with Google" button flow (not One Tap):
+        // the One Tap option returned NoCredentialException
+        // ("No credentials available") on Play-installed builds even
+        // with a matching Android OAuth client / signing SHA-1.
+        GetSignInWithGoogleOption option =
+                new GetSignInWithGoogleOption.Builder(serverClientId)
+                        .setNonce(nonceHash)
+                        .build();
         GetCredentialRequest request = new GetCredentialRequest.Builder()
                 .addCredentialOption(option)
                 .build();
