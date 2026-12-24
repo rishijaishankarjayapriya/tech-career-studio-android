@@ -940,6 +940,12 @@ function init(){
 }
 document.getElementById("tcs-google").onclick=function(){
  say("Opening Google…",1);
+ if(window.virelionIsNativeApp&&window.virelionIsNativeApp()&&window.virelionGoogleSignIn){
+  ensureAuth().then(function(){var c=client();if(!c)throw new Error("Google sign-in unavailable. Check internet and try again.");
+   return window.virelionGoogleSignIn(c,AUTH_REDIRECT);})
+  .then(function(r){if(r&&r.error)say(r.error.message||"Google sign-in failed. Try again.");else say("Signed in with Google \u2713",1);})
+  .catch(function(e){say((e&&e.message)||"Google sign-in cancelled.");});
+  return;}
  window.__tcsGoogleRedirect=googleUrl();location.href=googleUrl();};
 document.getElementById("tcs-send-otp").onclick=function(){
  var email=document.getElementById("tcs-email").value.trim();
@@ -1986,4 +1992,51 @@ setInterval(tick7,700);setTimeout(tick7,200);setTimeout(tick7,1200);tick7();
 })();
 </script>
 <!-- /virelion-azfix7 -->
-<script>if(window.Capacitor&&navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))}</script></body></html>
+<script>if(window.Capacitor&&navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))}</script><!--native-google-login--><script>window.VIRELION_GOOGLE_WEB_CLIENT_ID="42980391198-aqgkf47gd5udvsoqkau4r56mr1g6n5o3.apps.googleusercontent.com";</script><script>
+/* Virelion native Google login bridge — include in every app page.
+   Native (Capacitor): system account sheet inside app, no browser/address bar.
+   Web/PWA: existing Supabase redirect (browser is expected there).
+   Set window.VIRELION_GOOGLE_WEB_CLIENT_ID to the Web OAuth client ID
+   from Google Cloud / Supabase Google provider before use. It is a public
+   client ID, not a secret. Do not put any client secret in the app. */
+(function () {
+  'use strict';
+  function isNative() {
+    return !!(window.Capacitor && window.Capacitor.isNativePlatform
+      && window.Capacitor.isNativePlatform());
+  }
+  function randomNonce() {
+    var a = new Uint8Array(32); crypto.getRandomValues(a);
+    return Array.from(a, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  async function sha256Hex(text) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf), function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  }
+  /* supabaseClient: the app's existing supabase-js client.
+     Returns {data,error} like signInWithOAuth, or throws on cancel. */
+  window.virelionGoogleSignIn = async function (supabaseClient, authRedirect) {
+    if (!isNative()) {
+      return supabaseClient.auth.signInWithOAuth({
+        provider: 'google', options: { redirectTo: authRedirect }
+      });
+    }
+    var plugin = window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleAuth;
+    if (!plugin) throw new Error('Native Google sign-in unavailable. Please update the app.');
+    var rawNonce = randomNonce();
+    var nonceHash = await sha256Hex(rawNonce);
+    var result = await plugin.signIn({
+      serverClientId: window.VIRELION_GOOGLE_WEB_CLIENT_ID || '',
+      nonceHash: nonceHash
+    });
+    if (!result || !result.idToken) throw new Error('Google sign-in cancelled.');
+    return supabaseClient.auth.signInWithIdToken({
+      provider: 'google', token: result.idToken, nonce: rawNonce
+    });
+  };
+  window.virelionIsNativeApp = isNative;
+})();
+
+</script><!--/native-google-login--></body></html>
