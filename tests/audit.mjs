@@ -57,7 +57,7 @@ check('recorded-course certificate path', html.includes('certForCourse'));
 check('azfix7 build', html.includes('azfix7'));
 check('Virelion branding', html.includes('Virelion Technologies') && !html.includes('Tech Career Studio'));
 check('student Google login', has('Continue with Google'));
-check('version 1.2.2 code 6', readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionCode 6') && readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionName "1.2.2"'));
+check('version 1.2.3 code 6', readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionCode 7') && readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionName "1.2.3"'));
 
 // www assets
 const assetsDir = join(root, 'www/assets');
