@@ -7,7 +7,7 @@ const html = readFileSync(join(root, 'www/index.html'), 'utf8');
 let pass = 0, fail = 0;
 const lines = [];
 const check = (name, ok, note = '') => { ok ? pass++ : fail++; lines.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${note ? ' — ' + note : ''}`); };
-const has = s => html.toLowerCase().includes(s.toLowerCase());
+const has = (a,b) => (b===undefined?html:a).toLowerCase().includes((b??a).toLowerCase());
 
 // JS syntax of every inline script
 const scripts = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
