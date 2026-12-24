@@ -57,7 +57,18 @@ check('recorded-course certificate path', html.includes('certForCourse'));
 check('azfix7 build', html.includes('azfix7'));
 check('Virelion branding', html.includes('Virelion Technologies') && !html.includes('Tech Career Studio'));
 check('student Google login', has('Continue with Google'));
-check('version 1.2.5 code 9', readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionCode 9') && readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionName "1.2.5"'));
+check('version 1.2.6 code 10', readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionCode 10') && readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('versionName "1.2.6"'));
+// Google login chain: button -> clear+unfiltered -> AuthorizationClient -> button retry.
+// [16] reauth arrives typed USER_CANCELED, so reauth/NoCredential must be checked before cancel.
+const plugin = readFileSync(join(root,'android/app/src/main/java/com/rishijaishankarjayapriya/techcareerstudio/GoogleAuthPlugin.java'),'utf8');
+check('login stage A/D button flow', (plugin.match(/GetSignInWithGoogleOption/g)||[]).length >= 2 && plugin.includes('attemptButton(attempt, "D", null)'));
+check('login stage B clear + unfiltered picker', plugin.includes('clearCredentialStateAsync') && plugin.includes('setFilterByAuthorizedAccounts(false)'));
+check('login stage C AuthorizationClient fallback', plugin.includes('Identity.getAuthorizationClient') && plugin.includes('hasResolution()') && plugin.includes('handleOnActivityResult'));
+check('login [16] not misread as cancel', plugin.includes('if (isReauth(e) || isNoCredential(e)) return false;'));
+check('login diagnostic code visible', plugin.includes('screenshot this code') && plugin.includes('diagText()'));
+check('login nonce preserved to Google', plugin.includes('.setNonce(attempt.nonceHash)'));
+check('login auth token discarded (not sent to JS)', !plugin.includes('getAccessToken') && !plugin.includes('getServerAuthCode'));
+check('play-services-auth dep', readFileSync(join(root,'android/app/build.gradle'),'utf8').includes('com.google.android.gms:play-services-auth'));
 
 // www assets
 const assetsDir = join(root, 'www/assets');
