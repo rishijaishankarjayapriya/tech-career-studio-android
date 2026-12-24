@@ -1,11 +1,13 @@
 package com.rishijaishankarjayapriya.techcareerstudio;
 
+import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.credentials.exceptions.GetCredentialException;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -17,15 +19,14 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import java.util.concurrent.Executors;
 
 /**
- * Native Google Sign-In via Android Credential Manager.
- * Shows the system account bottom-sheet INSIDE the app: no Chrome,
- * no Custom Tab, no address bar, no supabase.co / accounts.google.com page.
- * Returns a Google ID token; web layer exchanges it with Supabase:
- *   supabase.auth.signInWithIdToken({provider:'google', token, nonce: rawNonce})
- * serverClientId MUST be the Web OAuth client ID (same one in Supabase
- * Google provider), NOT an Android client ID. Android OAuth clients
- * (package + Play signing SHA-1) must also exist in the same Google
- * Cloud project, one per app, or Credential Manager returns no credential.
+ * Native Google Sign-In via Android Credential Manager (button flow).
+ * serverClientId MUST be the Web OAuth client ID. An Android OAuth client
+ * (package + Play App Signing SHA-1) must also exist in the same Google
+ * Cloud project, one per app, or Google returns "[16] Account reauth
+ * failed" (UNREGISTERED_ON_API_CONSOLE in Play services logs).
+ * On a reauth failure we clear credential state and retry once, which
+ * recovers stale cached-account state; a persistent failure is reported
+ * with a plain message, never a silent browser fallback.
  */
 @CapacitorPlugin(name = "GoogleAuth")
 public class GoogleAuthPlugin extends Plugin {
@@ -33,16 +34,17 @@ public class GoogleAuthPlugin extends Plugin {
     @PluginMethod
     public void signIn(PluginCall call) {
         String serverClientId = call.getString("serverClientId");
-        String nonceHash = call.getString("nonceHash"); // SHA-256 hex of raw nonce
+        String nonceHash = call.getString("nonceHash");
         if (serverClientId == null || serverClientId.isEmpty()
                 || serverClientId.contains("REPLACE")) {
-            call.reject("Google Web client ID not configured");
+            call.reject("Google sign-in is not configured in this build.");
             return;
         }
-        // Explicit "Sign in with Google" button flow (not One Tap):
-        // the One Tap option returned NoCredentialException
-        // ("No credentials available") on Play-installed builds even
-        // with a matching Android OAuth client / signing SHA-1.
+        attempt(call, serverClientId, nonceHash, false);
+    }
+
+    private void attempt(PluginCall call, String serverClientId,
+                         String nonceHash, boolean isRetry) {
         GetSignInWithGoogleOption option =
                 new GetSignInWithGoogleOption.Builder(serverClientId)
                         .setNonce(nonceHash)
@@ -69,20 +71,43 @@ public class GoogleAuthPlugin extends Plugin {
                                 ret.put("displayName", token.getDisplayName());
                                 call.resolve(ret);
                             } catch (Exception e) {
-                                call.reject("Google token parse failed", e);
+                                call.reject("Google sign-in failed. Please try again.", e);
                             }
                         } else {
-                            call.reject("Unexpected credential type");
+                            call.reject("Google sign-in failed. Please try again.");
                         }
                     }
 
                     @Override
                     public void onError(GetCredentialException e) {
-                        // User cancelled / no account / Play services issue.
-                        // Web layer must show a plain message, NOT fall back
-                        // silently to the browser redirect (that re-creates
-                        // the address-bar bug Rishi reported).
-                        call.reject(e.getMessage(), e);
+                        String msg = e.getMessage() == null ? "" : e.getMessage();
+                        boolean reauth = msg.contains("reauth") || msg.contains("[16]");
+                        if (reauth && !isRetry) {
+                            // Stale cached account state: clear and retry once.
+                            manager.clearCredentialStateAsync(
+                                    new ClearCredentialStateRequest(), null,
+                                    Executors.newSingleThreadExecutor(),
+                                    new CredentialManagerCallback<Void, ClearCredentialException>() {
+                                        @Override
+                                        public void onResult(Void r) {
+                                            attempt(call, serverClientId, nonceHash, true);
+                                        }
+                                        @Override
+                                        public void onError(ClearCredentialException ce) {
+                                            attempt(call, serverClientId, nonceHash, true);
+                                        }
+                                    });
+                            return;
+                        }
+                        if (reauth || msg.toLowerCase().contains("cancel")) {
+                            call.reject("Google sign-in could not verify this account. "
+                                    + "Tap Continue with Google again and choose your account.", e);
+                        } else if (msg.toLowerCase().contains("no credential")) {
+                            call.reject("No Google account found on this phone. "
+                                    + "Add a Google account in phone Settings, then try again.", e);
+                        } else {
+                            call.reject("Google sign-in failed. Check internet and try again.", e);
+                        }
                     }
                 });
     }
